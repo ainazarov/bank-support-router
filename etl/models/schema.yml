@@ -1,0 +1,9 @@
+version: 2
+sources:
+  - name: app
+    schema: public
+    tables:
+      - name: tickets
+models:
+  - name: hourly_queue_performance
+    description: Processed tickets by arrival hour and predicted queue, including subsequent reviews.

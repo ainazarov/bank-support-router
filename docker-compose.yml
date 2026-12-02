@@ -1,0 +1,126 @@
+name: bank-support-router
+
+x-router: &router
+  image: bank-support-router:local
+  build: .
+  environment:
+    DATABASE_URL: postgresql://router:router@postgres:5432/router
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    KAFKA_TOPIC: ticket-requests
+    LOG_DIR: /var/log/router
+    PYTHONUNBUFFERED: "1"
+  volumes:
+    - app_logs:/var/log/router
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: router
+      POSTGRES_USER: router
+      POSTGRES_PASSWORD: router
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-router.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "router", "-d", "router"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.3.0
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    # Start the broker directly because this image's default entrypoint expects ZooKeeper.
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        if [ ! -f /var/lib/kafka/data/meta.properties ]; then
+          kafka-storage format --cluster-id MkU3OEVBNTcwNTJENDM2Qk --config /etc/kafka/router.properties
+        fi
+        exec kafka-server-start /etc/kafka/router.properties
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+      - ./database/kafka.properties:/etc/kafka/router.properties:ro
+    post_start:
+      - command: kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic ticket-requests --partitions 1 --replication-factor 1
+        environment:
+          KAFKA_HEAP_OPTS: -Xms32m -Xmx128m
+    healthcheck:
+      test: ["CMD", "env", "KAFKA_HEAP_OPTS=-Xms32m -Xmx128m", "kafka-topics", "--bootstrap-server", "kafka:9092", "--describe", "--topic", "ticket-requests"]
+      interval: 20s
+      timeout: 10s
+      start_period: 20s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    <<: *router
+    command: ["uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8095}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+
+  worker:
+    <<: *router
+    command: ["python", "-m", "app.worker"]
+
+  dbt:
+    build: ./etl
+    environment:
+      DBT_INTERVAL_SECONDS: "${DBT_INTERVAL_SECONDS:-300}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/router-dbt-ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-local-router-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/router.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3095}:3000"
+    depends_on:
+      dbt:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  kafka_data:
+  app_logs:
+  grafana_data:

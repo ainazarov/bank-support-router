@@ -1,0 +1,15 @@
+{
+  "model_version": "banking77-tfidf-lr-v1",
+  "train_examples": 10003,
+  "test_examples": 3080,
+  "intents": 77,
+  "accuracy": 0.9142857142857143,
+  "macro_f1": 0.914566116444577,
+  "top_3_accuracy": 0.9753246753246754,
+  "majority_intent": "card_payment_fee_charged",
+  "majority_accuracy": 0.012987012987012988,
+  "majority_macro_f1": 0.000333000333000333,
+  "test_texts_also_in_training": 7,
+  "accuracy_excluding_overlaps": 0.9140904653433127,
+  "macro_f1_excluding_overlaps": 0.9143963411244435
+}

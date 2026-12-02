@@ -1,0 +1,11 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+model/data
+etl
+database
+monitoring
+reports
+output

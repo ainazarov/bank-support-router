@@ -1,0 +1,331 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": false,
+  "graphTooltip": 0,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Tickets received",
+      "description": "Tickets created during the selected period.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT count(*) AS received FROM public.tickets WHERE $__timeFilter(created_at)",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Tickets routed",
+      "description": "Tickets in this period with a completed model prediction.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT count(*) AS routed FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Reviewed tickets",
+      "description": "Number of routed tickets with an agent-provided intent. This is the denominator for intent agreement.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT count(reviewed_intent) AS reviewed FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Intent agreement",
+      "description": "Share of reviewed tickets where the predicted and reviewed intents match. A dash means no tickets have been reviewed.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE intent = reviewed_intent) / nullif(count(reviewed_intent), 0) AS agreement FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "none",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "barchart",
+      "title": "Tickets by predicted queue",
+      "description": "Queue volumes for completed predictions in the selected period.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT queue AS \"Queue\", count(*) AS \"Tickets\" FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY queue ORDER BY \"Tickets\" DESC, queue",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Most frequent predicted intents",
+      "description": "The ten most frequent original model predictions in the selected period.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT replace(intent, '_', ' ') AS \"Intent\", count(*) AS \"Tickets\" FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY intent ORDER BY \"Tickets\" DESC, intent LIMIT 10",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Hourly queue performance",
+      "description": "dbt rebuilds the mart every five minutes by default. Rows summarize complete arrival-hour buckets that overlap your selected time range. Time to route includes the wait in the queue.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "router-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "router-postgres"
+          },
+          "rawSql": "SELECT arrival_hour AS \"Arrival hour\", queue AS \"Queue\", ticket_count AS \"Routed tickets\", reviewed_count AS \"Reviewed\", agreed_count AS \"Matched reviews\", mean_seconds_to_route AS \"Avg. seconds to route\" FROM analytics.hourly_queue_performance WHERE arrival_hour BETWEEN date_trunc('hour', $__timeFrom()::timestamptz) AND $__timeTo() ORDER BY arrival_hour DESC, ticket_count DESC, queue",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 40,
+  "tags": [
+    "bank-support"
+  ],
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Support routing",
+  "uid": "bank-support-router",
+  "version": 1
+}

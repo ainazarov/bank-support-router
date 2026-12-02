@@ -1,0 +1,62 @@
+[
+  {
+    "text": "How do I locate my card?",
+    "expected_intent": "card_arrival",
+    "predicted_intent": "get_physical_card",
+    "confidence": 0.1318168193101883
+  },
+  {
+    "text": "Can I get my card expedited?",
+    "expected_intent": "card_delivery_estimate",
+    "predicted_intent": "card_arrival",
+    "confidence": 0.41791316866874695
+  },
+  {
+    "text": "If I transfer money from my bank to top-up my account will I be charged?",
+    "expected_intent": "top_up_by_bank_transfer_charge",
+    "predicted_intent": "top_up_by_bank_transfer_charge",
+    "confidence": 0.6398705244064331
+  },
+  {
+    "text": "If I don't want a physical card can i get a virtual version?",
+    "expected_intent": "getting_virtual_card",
+    "predicted_intent": "order_physical_card",
+    "confidence": 0.46499282121658325
+  },
+  {
+    "text": "It doesn't let me verify my identity.",
+    "expected_intent": "unable_to_verify_identity",
+    "predicted_intent": "unable_to_verify_identity",
+    "confidence": 0.9503329396247864
+  },
+  {
+    "text": "What should I do if the passcode doesn't work for me?",
+    "expected_intent": "passcode_forgotten",
+    "predicted_intent": "passcode_forgotten",
+    "confidence": 0.9385623931884766
+  },
+  {
+    "text": "I had made a transfer but its still pending.",
+    "expected_intent": "pending_transfer",
+    "predicted_intent": "pending_transfer",
+    "confidence": 0.8873925805091858
+  },
+  {
+    "text": "Please tell me which cash machines will allow me to change my pin.",
+    "expected_intent": "change_pin",
+    "predicted_intent": "change_pin",
+    "confidence": 0.9695286154747009
+  },
+  {
+    "text": "Will you accept a cheque to top up my account?",
+    "expected_intent": "top_up_by_cash_or_cheque",
+    "predicted_intent": "top_up_by_cash_or_cheque",
+    "confidence": 0.9961938858032227
+  },
+  {
+    "text": "Do I have to pay for exchanging currencies?",
+    "expected_intent": "exchange_charge",
+    "predicted_intent": "exchange_charge",
+    "confidence": 0.9861376881599426
+  }
+]

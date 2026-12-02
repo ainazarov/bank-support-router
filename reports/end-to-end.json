@@ -1,0 +1,28 @@
+{
+  "url": "http://127.0.0.1:8095",
+  "started_utc": "2026-12-02T19:28:10.377910+00:00",
+  "passed": true,
+  "reviews": [
+    {
+      "id": "dc066393-f1b0-4e26-97d6-51915098be79",
+      "predicted_queue": "Security",
+      "assigned_queue": "Security"
+    },
+    {
+      "id": "7afb4163-4331-4998-88a1-8f9c7ec10e92",
+      "predicted_queue": "Payments & refunds",
+      "assigned_queue": "Cash & ATMs"
+    }
+  ],
+  "benchmark": {
+    "tickets": 80,
+    "concurrency": 8,
+    "poll_interval_ms": 100.0,
+    "elapsed_seconds": 2.698,
+    "tickets_per_second": 29.65,
+    "client_submit_to_observed_p50_ms": 245.54,
+    "client_submit_to_observed_p95_ms": 359.13,
+    "db_created_to_processed_p50_ms": 196.44,
+    "db_created_to_processed_p95_ms": 241.31
+  }
+}

@@ -1,0 +1,8 @@
+name: bank_support_router
+version: "1.0.0"
+config-version: 2
+profile: bank_support_router
+model-paths: ["models"]
+models:
+  bank_support_router:
+    +materialized: table

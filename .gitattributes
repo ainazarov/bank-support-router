@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.pdf binary
+*.ttf binary
+*.joblib binary
+model/data/*.csv -text
