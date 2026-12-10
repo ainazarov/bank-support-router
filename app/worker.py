@@ -1,75 +1,70 @@
-"""At-least-once consumption. Commit Kafka offsets only after the DB transaction."""
+"""Classify full Kafka envelopes and save each prediction under the API's ticket ID."""
 
+from datetime import datetime, timezone
+import os
 import signal
-from uuid import UUID
+from threading import Event
 
-from confluent_kafka import Consumer, KafkaError
 from psycopg.types.json import Jsonb
 
-from app.common import BROKER, TOPIC, connect, event, logger
+from app.common import event, logger
+from app.heartbeat import Heartbeat
+from app.live_model import LiveModel
 from app.taxonomy import ROUTING, validate_taxonomy
-from model.predictor import IntentRouter
+from app.ticket_stream import ROUTER_GROUP, consume
 
 
-def route(db, router, ticket_id, log):
-    with db.transaction():
-        ticket = db.execute("SELECT text FROM tickets WHERE id=%s AND status='queued' FOR UPDATE",
-                            (ticket_id,)).fetchone()
-        if ticket is None:
-            return
-        try:
-            result = router.predict(ticket["text"])
-            queue = ROUTING[result["intent"]]
-        except (ValueError, KeyError) as exc:
-            db.execute("UPDATE tickets SET status='failed', processed_at=now() WHERE id=%s",
-                       (ticket_id,))
-            event(log, "routing_failed", ticket_id=ticket_id, error=type(exc).__name__)
-            return
-        db.execute("""
-            UPDATE tickets SET status='processed', processed_at=now(), intent=%s, queue=%s,
-                score=%s, alternatives=%s, model_version=%s WHERE id=%s
-        """, (result["intent"], queue, result["confidence"], Jsonb(result["alternatives"]),
-              result["model_version"], ticket_id))
-    event(log, "ticket_routed", ticket_id=ticket_id, queue=queue, intent=result["intent"],
-          model_version=result["model_version"])
+def route(db, ticket, router):
+    read_at = datetime.now(timezone.utc)
+    if db.execute("SELECT 1 FROM ticket_predictions WHERE ticket_id=%s", (ticket.id,)).fetchone():
+        return
+    text = ticket.text
+    if text is None:
+        # UUID-only notifications were published by the retired database outbox.
+        original = db.execute("SELECT text FROM tickets WHERE id=%s", (ticket.id,)).fetchone()
+        if original is None:
+            return {"name": "legacy_ticket_missing", "ticket_id": ticket.id}
+        text = original["text"]
+    try:
+        prediction = router.predict(text)
+        team = ROUTING[prediction["intent"]]
+    except (ValueError, KeyError) as error:
+        saved = db.execute("""INSERT INTO ticket_predictions(ticket_id, status, consumed_at, processed_at)
+                              VALUES (%s, 'failed', %s, clock_timestamp())
+                              ON CONFLICT (ticket_id) DO NOTHING""", (ticket.id, read_at))
+        if saved.rowcount:
+            return {"name": "routing_failed", "ticket_id": ticket.id, "error": type(error).__name__}
+        return None
+
+    saved = db.execute("""
+        INSERT INTO ticket_predictions(ticket_id, status, consumed_at, processed_at,
+                                       intent, queue, score, alternatives, model_version)
+        VALUES (%s, 'processed', %s, clock_timestamp(), %s, %s, %s, %s, %s)
+        ON CONFLICT (ticket_id) DO NOTHING
+    """, (ticket.id, read_at, prediction["intent"], team, prediction["confidence"],
+          Jsonb(prediction["alternatives"]), prediction["model_version"]))
+    if not saved.rowcount:
+        return None
+    return {"name": "ticket_routed", "ticket_id": ticket.id, "queue": team,
+            "intent": prediction["intent"], "model_version": prediction["model_version"]}
 
 
 def main():
     log = logger("worker")
     validate_taxonomy()
-    router = IntentRouter()
-    consumer = Consumer({"bootstrap.servers": BROKER, "group.id": "bank-router-v1",
-                         "enable.auto.commit": False, "auto.offset.reset": "earliest"})
-    consumer.subscribe([TOPIC])
-    stopping = False
-
-    def stop(*_):
-        nonlocal stopping
-        stopping = True
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
+    models = LiveModel(log)
+    heartbeat = Heartbeat(os.getenv("LOG_DIR", "/var/log/router"), "worker")
+    stop = Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    models.start()
     try:
-        with connect() as db:
-            db.autocommit = True
-            event(log, "worker_ready")
-            while not stopping:
-                message = consumer.poll(0.5)
-                if message is None:
-                    continue
-                if message.error():
-                    if message.error().code() == KafkaError._PARTITION_EOF:
-                        continue
-                    raise RuntimeError(str(message.error()))
-                try:
-                    ticket_id = UUID(message.value().decode())
-                except (ValueError, AttributeError):
-                    event(log, "invalid_event", offset=message.offset())
-                else:
-                    route(db, router, ticket_id, log)
-                consumer.commit(message=message, asynchronous=False)
+        event(log, "worker_ready", model_version=models.current.model_version)
+        consume(ROUTER_GROUP, lambda db, ticket: route(db, ticket, models.current),
+                lambda ready: heartbeat.report(ready=ready, model=models.status), stop, log)
     finally:
-        consumer.close()
+        heartbeat.report(ready=False, model=models.status)
+        models.close()
 
 
 if __name__ == "__main__":

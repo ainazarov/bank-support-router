@@ -1,0 +1,86 @@
+{
+  "verification_environment": "Isolated Docker Compose 5.5.1 on the remote WSL2 machine (Docker Engine 29.8.1)",
+  "url": "http://127.0.0.1:32837",
+  "ingress": "kafka-first",
+  "consumer_groups": [
+    "bank-ticket-writer-v1",
+    "bank-ticket-router-v1"
+  ],
+  "started_at": "2026-12-10T16:14:24.211029+00:00",
+  "passed": true,
+  "worker_before": {
+    "id": "f9274c9c89ab46be23147dbd8e65489724aa0d0816c9c35aa1296e9ca37439ea",
+    "started_at": "2026-12-10T16:12:16.822542017Z",
+    "restart_count": 0
+  },
+  "baseline_ticket": {
+    "id": "ee47ca74-b87a-4c5e-bdc2-781d46d2c4d0",
+    "version": "banking77-tfidf-lr-v1",
+    "submitted_at": "2026-12-10T16:14:24.385559+00:00",
+    "observed_at": "2026-12-10T16:14:24.521095+00:00",
+    "processed_at": "2026-12-10T16:14:24.408048Z"
+  },
+  "candidate_version": "banking77-livecheck-ac756c201e45",
+  "publication": {
+    "started_at": "2026-12-10T16:14:24.533841+00:00",
+    "finished_at": "2026-12-10T16:14:34.057962+00:00",
+    "trainer": {
+      "action": "published",
+      "model_version": "banking77-livecheck-ac756c201e45",
+      "c": 10.0,
+      "train_examples": 10003,
+      "test_examples": 3080,
+      "test_accuracy": 0.9136363636363637,
+      "test_macro_f1": 0.9139141898859647
+    }
+  },
+  "traffic": {
+    "clients": 32,
+    "processed": 781,
+    "versions": {
+      "banking77-tfidf-lr-v1": 734,
+      "banking77-livecheck-ac756c201e45": 47
+    },
+    "completed_within_publication": 727,
+    "completed_within_publication_per_second": 76.33,
+    "evidence": [
+      {
+        "id": "cb465c96-798e-4538-8751-cbea85b0692e",
+        "version": "banking77-tfidf-lr-v1",
+        "submitted_at": "2026-12-10T16:14:24.521342+00:00",
+        "observed_at": "2026-12-10T16:14:24.661643+00:00",
+        "processed_at": "2026-12-10T16:14:24.533495Z"
+      },
+      {
+        "id": "74d49ada-34e1-40d1-b401-e7a0421120fa",
+        "version": "banking77-livecheck-ac756c201e45",
+        "submitted_at": "2026-12-10T16:14:33.527651+00:00",
+        "observed_at": "2026-12-10T16:14:33.984921+00:00",
+        "processed_at": "2026-12-10T16:14:33.909938Z"
+      }
+    ]
+  },
+  "load_window": {
+    "loading_at": "2026-12-10T16:14:33.463417+00:00",
+    "activated_at": "2026-12-10T16:14:33.517332+00:00",
+    "tickets_routed_in_load_window": 2,
+    "sample_ticket_id": "3498e1e3-cc4b-4f68-a5ec-01414f941e37"
+  },
+  "rollback": {
+    "action": "restored",
+    "model_version": "banking77-tfidf-lr-v1"
+  },
+  "restored_ticket": {
+    "id": "e5752c11-3155-41bc-9648-878d7086dc51",
+    "version": "banking77-tfidf-lr-v1",
+    "submitted_at": "2026-12-10T16:14:35.956162+00:00",
+    "observed_at": "2026-12-10T16:14:36.078311+00:00",
+    "processed_at": "2026-12-10T16:14:35.966053Z"
+  },
+  "worker_after": {
+    "id": "f9274c9c89ab46be23147dbd8e65489724aa0d0816c9c35aa1296e9ca37439ea",
+    "started_at": "2026-12-10T16:12:16.822542017Z",
+    "restart_count": 0
+  },
+  "finished_at": "2026-12-10T16:14:36.154479+00:00"
+}

@@ -1,38 +1,82 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
+import mimetypes
+import os
+import sqlite3
 from pathlib import Path
-from threading import Event, Thread
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+import psycopg
 from pydantic import BaseModel, Field, field_validator
 
 from app.common import connect, event, logger
-from app.outbox import dispatch
+from app.db_viewer import router as database_router
+from app.demo_batch import router as batch_router
+from app.demo_control import router as demo_router
+from app.demo_status import router as status_router
+from app.intake import IntakeUnavailable, SubmissionConflict, TicketPublisher, receipt_times
+from app.showcase import router as showcase_router
 from app.taxonomy import QUEUES, ROUTING, validate_taxonomy
 
 ROOT = Path(__file__).resolve().parents[1]
-COLUMNS = """id, text, status, created_at, processed_at, intent, queue, score, alternatives,
-             model_version, reviewed_intent, reviewed_at"""
+COLUMNS = """id, text, status, intake_version, idempotency_key, created_at, published_at, broker_timestamp, stored_at, consumed_at, processed_at, intent, queue, score, alternatives,
+             model_version, reviewed_intent, reviewed_at, assigned_intent, assigned_queue"""
 log = logger("api")
 
 
 @asynccontextmanager
 async def lifespan(app):
     validate_taxonomy()
-    stop = Event()
-    publisher = Thread(target=dispatch, args=(stop, log), name="outbox", daemon=True)
-    publisher.start()
-    yield
-    stop.set()
-    publisher.join(timeout=8)
+    app.state.publisher = TicketPublisher()
+    try:
+        yield
+    finally:
+        app.state.publisher.close()
 
 
 app = FastAPI(title="Bank Support Ticket Router", version="1.0", lifespan=lifespan,
-              description="Submit a ticket, inspect its predicted route, and record an agent review.")
-app.mount("/ui", StaticFiles(directory=ROOT / "ui"), name="ui")
+              description="Submit a ticket, inspect its predicted route, and record a support employee’s review.")
+
+
+class UIAssets(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/ui", UIAssets(directory=ROOT / "ui"), name="ui")
+
+
+@app.get("/presentation/view", include_in_schema=False)
+def present_slides():
+    return FileResponse(ROOT / "ui/slides.html")
+
+
+@app.get("/services/airflow", include_in_schema=False)
+@app.get("/services/airflow/retrain", include_in_schema=False)
+def airflow_interface(request: Request):
+    dag = "dispatch_retrain_model" if request.url.path.endswith("/retrain") else "dispatch_refresh_queue_mart"
+    return RedirectResponse(str(request.url.replace(port=int(os.getenv("AIRFLOW_PORT", "8096")),
+                                path=f"/dags/{dag}/grid", query="")), status_code=302)
+
+
+@app.get("/services/grafana", include_in_schema=False)
+def grafana_interface(request: Request):
+    return RedirectResponse(str(request.url.replace(port=int(os.getenv("GRAFANA_PORT", "3095")),
+                                path="/d/bank-support-router/support-routing", query="")), status_code=302)
+
+
+mimetypes.add_type("application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx")
+app.mount("/presentation", StaticFiles(directory=ROOT / "docs/presentation"), name="presentation")
+app.include_router(showcase_router)
+app.include_router(demo_router)
+app.include_router(batch_router)
+app.include_router(status_router)
+app.include_router(database_router)
 
 
 class Submission(BaseModel):
@@ -60,7 +104,13 @@ class Ticket(BaseModel):
     id: UUID
     text: str
     status: str
+    intake_version: int
     created_at: datetime
+    accepted_at: datetime | None
+    broker_timestamp: datetime | None
+    stored_at: datetime | None
+    consumed_at: datetime | None
+    published_at: datetime | None
     processed_at: datetime | None
     intent: str | None
     queue: str | None
@@ -79,6 +129,7 @@ class TicketList(BaseModel):
 
 class Receipt(BaseModel):
     id: UUID
+    accepted_at: datetime
 
 
 class QueueCount(BaseModel):
@@ -101,12 +152,21 @@ class Analytics(BaseModel):
     by_intent: list[IntentCount]
 
 
-def ticket_response(row):
+def known_receipts(rows):
+    keys = [row["idempotency_key"] for row in rows if row["intake_version"] >= 2 and row["idempotency_key"]]
+    try:
+        return receipt_times(keys)
+    except sqlite3.Error:
+        return {}  # Persisted tickets are readable during a receipt-ledger outage.
+
+
+def ticket_response(row, receipts=None):
     if row is None:
         raise HTTPException(404, "Ticket not found")
-    final_intent = row["reviewed_intent"] or row["intent"]
-    return {**row, "alternatives": row["alternatives"] or [], "assigned_intent": final_intent,
-            "assigned_queue": ROUTING.get(final_intent)}
+    if receipts is None:
+        receipts = known_receipts([row])
+    return {**row, "accepted_at": row["stored_at"] if row["intake_version"] == 1 else receipts.get(row["idempotency_key"]),
+            "alternatives": row["alternatives"] or []}
 
 
 def queue_filter(queue):
@@ -115,15 +175,20 @@ def queue_filter(queue):
     return (" WHERE queue = %s", (queue,)) if queue else ("", ())
 
 
+@app.get("/database", include_in_schema=False)
+@app.get("/commands", include_in_schema=False)
+@app.get("/controls", include_in_schema=False)
+@app.get("/scenarios", include_in_schema=False)
+@app.get("/status", include_in_schema=False)
+@app.get("/modules", include_in_schema=False)
 @app.get("/", include_in_schema=False)
 def interface():
-    return FileResponse(ROOT / "ui/index.html")
+    return FileResponse(ROOT / "ui/index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health", tags=["Operations"])
 def health():
-    with connect() as db:
-        db.execute("SELECT 1 FROM tickets LIMIT 1")
+    # API liveness. The status dashboard probes each backing service separately.
     return {"status": "ok"}
 
 
@@ -138,14 +203,16 @@ def queues():
 
 
 @app.post("/api/tickets", status_code=202, response_model=Receipt, tags=["Tickets"])
-def submit(request: Submission):
-    """Durably enqueue a ticket. Poll the returned ID for the model decision."""
-    ticket_id = uuid4()
-    with connect() as db:
-        db.execute("INSERT INTO tickets(id, text, status) VALUES (%s, %s, 'queued')",
-                   (ticket_id, request.text))
-    event(log, "ticket_submitted", ticket_id=ticket_id)
-    return {"id": ticket_id}
+def submit(request: Submission, idempotency_key: UUID | None = Header(default=None)):
+    """Return a ticket ID after Kafka acknowledges the full ticket. Storage and routing follow."""
+    try:
+        receipt = app.state.publisher.submit(request.text, idempotency_key)
+    except SubmissionConflict as error:
+        raise HTTPException(409, str(error)) from error
+    except (IntakeUnavailable, sqlite3.Error) as error:
+        raise HTTPException(503, "Receipt unavailable. Retry with the same Idempotency-Key.") from error
+    event(log, "ticket_accepted", ticket_id=receipt["id"], accepted_at=receipt["accepted_at"])
+    return {"id": receipt["id"], "accepted_at": receipt["accepted_at"]}
 
 
 @app.get("/api/tickets", response_model=TicketList, tags=["Tickets"])
@@ -153,15 +220,19 @@ def history(queue: str | None = None, limit: int = Query(50, ge=1, le=250)):
     """Latest tickets, optionally filtered by the originally predicted queue."""
     clause, values = queue_filter(queue)
     with connect() as db:
-        rows = db.execute(f"SELECT {COLUMNS} FROM tickets" + clause +
+        rows = db.execute(f"SELECT {COLUMNS} FROM ticket_routes" + clause +
                           " ORDER BY created_at DESC, id DESC LIMIT %s", (*values, limit)).fetchall()
-    return {"tickets": [ticket_response(row) for row in rows]}
+    receipts = known_receipts(rows)
+    return {"tickets": [ticket_response(row, receipts) for row in rows]}
 
 
 @app.get("/api/tickets/{ticket_id}", response_model=Ticket, tags=["Tickets"])
 def get_ticket(ticket_id: UUID):
-    with connect() as db:
-        row = db.execute(f"SELECT {COLUMNS} FROM tickets WHERE id=%s", (ticket_id,)).fetchone()
+    try:
+        with connect() as db:
+            row = db.execute(f"SELECT {COLUMNS} FROM ticket_routes WHERE id=%s", (ticket_id,)).fetchone()
+    except psycopg.OperationalError as error:
+        raise HTTPException(503, "Ticket storage is temporarily unavailable. Retry the same ticket ID.") from error
     return ticket_response(row)
 
 
@@ -171,14 +242,18 @@ def review(ticket_id: UUID, request: Review):
     if request.intent not in ROUTING:
         raise HTTPException(422, "Unknown intent")
     with connect() as db:
-        row = db.execute("SELECT status FROM tickets WHERE id=%s FOR UPDATE", (ticket_id,)).fetchone()
+        row = db.execute("SELECT status FROM ticket_routes WHERE id=%s", (ticket_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Ticket not found")
         if row["status"] != "processed":
             raise HTTPException(409, "Wait for the predicted route before reviewing")
-        row = db.execute(f"""
-            UPDATE tickets SET reviewed_intent=%s, reviewed_at=now() WHERE id=%s RETURNING {COLUMNS}
-        """, (request.intent, ticket_id)).fetchone()
+        db.execute("""
+            INSERT INTO ticket_reviews(ticket_id, reviewed_intent, reviewed_queue, reviewed_at)
+            VALUES (%s, %s, %s, clock_timestamp())
+            ON CONFLICT (ticket_id) DO UPDATE SET reviewed_intent=excluded.reviewed_intent,
+                reviewed_queue=excluded.reviewed_queue, reviewed_at=clock_timestamp()
+        """, (ticket_id, request.intent, ROUTING[request.intent]))
+        row = db.execute(f"SELECT {COLUMNS} FROM ticket_routes WHERE id=%s", (ticket_id,)).fetchone()
     event(log, "ticket_reviewed", ticket_id=ticket_id, agreed=request.intent == row["intent"],
           assigned_queue=ROUTING[request.intent])
     return ticket_response(row)
@@ -196,11 +271,11 @@ def analytics(queue: str | None = None):
                    count(*) FILTER (WHERE reviewed_intent=intent) AS accepted,
                    count(*) FILTER (WHERE status='queued') AS queued,
                    count(*) FILTER (WHERE status='failed') AS failed
-            FROM tickets
+            FROM ticket_routes
         """ + clause, values).fetchone()
         processed = " WHERE status='processed'" + (" AND queue=%s" if queue else "")
-        by_queue = db.execute("SELECT queue, count(*) AS count FROM tickets" + processed +
+        by_queue = db.execute("SELECT queue, count(*) AS count FROM ticket_routes" + processed +
                               " GROUP BY queue ORDER BY count DESC, queue", values).fetchall()
-        by_intent = db.execute("SELECT intent, count(*) AS count FROM tickets" + processed +
+        by_intent = db.execute("SELECT intent, count(*) AS count FROM ticket_routes" + processed +
                                " GROUP BY intent ORDER BY count DESC, intent", values).fetchall()
     return {**counts, "by_queue": by_queue, "by_intent": by_intent}

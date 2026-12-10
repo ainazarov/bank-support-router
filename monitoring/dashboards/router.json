@@ -9,7 +9,7 @@
       "id": 1,
       "type": "stat",
       "title": "Tickets received",
-      "description": "Tickets created during the selected period.",
+      "description": "Submitted tickets the Kafka writer has saved in PostgreSQL, grouped by submission time. Tickets awaiting the writer appear here after it catches up.",
       "datasource": {
         "type": "postgres",
         "uid": "router-postgres"
@@ -27,7 +27,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT count(*) AS received FROM public.tickets WHERE $__timeFilter(created_at)",
+          "rawSql": "SELECT count(*) AS received FROM public.ticket_routes WHERE $__timeFilter(created_at)",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"
@@ -75,7 +75,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT count(*) AS routed FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawSql": "SELECT count(*) AS routed FROM public.ticket_routes WHERE $__timeFilter(created_at) AND status = 'processed'",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"
@@ -105,7 +105,7 @@
       "id": 3,
       "type": "stat",
       "title": "Reviewed tickets",
-      "description": "Number of routed tickets with an agent-provided intent. This is the denominator for intent agreement.",
+      "description": "Number of routed tickets whose intent a support employee reviewed. This is the denominator for intent agreement.",
       "datasource": {
         "type": "postgres",
         "uid": "router-postgres"
@@ -123,7 +123,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT count(reviewed_intent) AS reviewed FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawSql": "SELECT count(reviewed_intent) AS reviewed FROM public.ticket_routes WHERE $__timeFilter(created_at) AND status = 'processed'",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"
@@ -171,7 +171,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE intent = reviewed_intent) / nullif(count(reviewed_intent), 0) AS agreement FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed'",
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE intent = reviewed_intent) / nullif(count(reviewed_intent), 0) AS agreement FROM public.ticket_routes WHERE $__timeFilter(created_at) AND status = 'processed'",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"
@@ -219,7 +219,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT queue AS \"Queue\", count(*) AS \"Tickets\" FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY queue ORDER BY \"Tickets\" DESC, queue",
+          "rawSql": "SELECT queue AS \"Queue\", count(*) AS \"Tickets\" FROM public.ticket_routes WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY queue ORDER BY \"Tickets\" DESC, queue",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"
@@ -262,7 +262,7 @@
             "type": "postgres",
             "uid": "router-postgres"
           },
-          "rawSql": "SELECT replace(intent, '_', ' ') AS \"Intent\", count(*) AS \"Tickets\" FROM public.tickets WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY intent ORDER BY \"Tickets\" DESC, intent LIMIT 10",
+          "rawSql": "SELECT replace(intent, '_', ' ') AS \"Intent\", count(*) AS \"Tickets\" FROM public.ticket_routes WHERE $__timeFilter(created_at) AND status = 'processed' GROUP BY intent ORDER BY \"Tickets\" DESC, intent LIMIT 10",
           "rawQuery": true,
           "format": "table",
           "editorMode": "code"

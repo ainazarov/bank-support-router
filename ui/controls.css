@@ -1,0 +1,49 @@
+.control-board, .control-services {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.job-panel .control-board { margin-top: 15px; }
+.control-tile {
+  background: #f7f9f7;
+  border: 1px solid #dce5de;
+  border-radius: 9px;
+  padding: 14px;
+  min-width: 0;
+}
+.control-action { display: grid; justify-items: start; align-content: start; gap: 4px; max-width: 100%; min-width: 0; }
+.control-caption { display: block; color: #53675c; font: 12px/1.4 "DM Sans",sans-serif; }
+.control-command {
+  display: block;
+  color: #335646;
+  font: 11px/1.5 ui-monospace,Consolas,monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.control-parameter { display: flex; align-items: center; gap: 6px; float: right; margin: 0 0 6px 5px; font-size: 12px; color: #3e584d; }
+.control-parameter select,.job-picker select { max-width: 100%; font: inherit; padding: 4px 6px; }
+.control-tile:has(.control-parameter) .control-action { display: block; }
+.control-tile:has(.control-parameter) .control-caption { clear: both; margin-top: 4px; }
+.control-action button:disabled { opacity: .55; cursor: default; }
+.job-monitor { border-top: 1px solid var(--border); margin-top: 17px; padding-top: 14px; }
+.job-monitor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.job-monitor h3 { font-size: 15px; }
+.job-picker { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; }
+.job-picker select { min-width: 0; }
+.job-state { margin-top: 8px; font-size: 14px; font-weight: 600; }
+.job-state[data-status="running"],.job-state[data-status="queued"] { color: #78542c; }
+.job-state[data-status="failed"],.job-state[data-status="unavailable"] { color: #923b29; }
+.job-state[data-status="succeeded"] { color: #006450; }
+.job-detail { color: var(--muted); overflow-wrap: anywhere; }
+.job-panel .job-detail { font-size: 12px; }
+.job-output { background: #192e34; color: #e0efe8; margin: 8px 0 0; padding: 12px; border-radius: 7px; max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 ui-monospace,Consolas,monospace; }
+.control-services { margin-top: 15px; }
+.control-services > div { border-left: 2px solid #bfd7c7; padding-left: 11px; }
+.control-services p,.grafana-panels li span { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.grafana-panels { border-top: 1px solid var(--border); padding-top: 13px; margin-top: 15px; }
+.grafana-panels summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.grafana-panels ul { margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; list-style: none; }
+@media (max-width: 620px) {
+  .control-board,.control-services,.grafana-panels ul { grid-template-columns: 1fr; }
+  .job-monitor-head { align-items: start; }
+}

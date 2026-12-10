@@ -3,11 +3,12 @@ name: bank-support-router
 x-router: &router
   image: bank-support-router:local
   build: .
-  environment:
+  environment: &router-env
     DATABASE_URL: postgresql://router:router@postgres:5432/router
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     KAFKA_TOPIC: ticket-requests
     LOG_DIR: /var/log/router
+    GRAFANA_PORT: "${GRAFANA_PORT:-3095}"
     PYTHONUNBUFFERED: "1"
   volumes:
     - app_logs:/var/log/router
@@ -34,6 +35,22 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
+
+  migrate:
+    image: bank-support-router:local
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://router:router@postgres:5432/router
+    volumes:
+      - ./database/migrate.sql:/opt/router/migrate.sql:ro
+      - demo_jobs:/var/lib/router-jobs
+    command: ["python", "-m", "app.migrate"]
+    restart: "no"
 
   kafka:
     image: confluentinc/cp-kafka:7.3.0
@@ -65,6 +82,17 @@ services:
 
   api:
     <<: *router
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      <<: *router-env
+      AIRFLOW_PORT: "${AIRFLOW_PORT:-8096}"
+      AIRFLOW_DEMO_PASSWORD: "${AIRFLOW_DEMO_PASSWORD:-dispatch-demo}"
+    volumes:
+      - app_logs:/var/log/router
+      - demo_jobs:/var/lib/router-jobs
+      - ./model/data:/opt/router/model/data:ro
     command: ["uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "127.0.0.1:${API_PORT:-8095}:8000"
@@ -74,23 +102,92 @@ services:
       timeout: 6s
       retries: 10
 
+  ticket-writer:
+    <<: *router
+    depends_on:
+      kafka:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "-m", "app.ticket_writer"]
+
   worker:
     <<: *router
+    depends_on:
+      kafka:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     command: ["python", "-m", "app.worker"]
+    volumes:
+      - app_logs:/var/log/router
+      - model_store:/var/lib/router-models:ro
+
+  trainer:
+    profiles: ["training"]
+    image: bank-support-router:local
+    build: .
+    entrypoint: ["python", "-m", "model.publish"]
+    volumes:
+      - ./model/data:/opt/router/model/data:ro
+      - model_store:/var/lib/router-models
+
+  model-jobs:
+    image: bank-support-router:local
+    build: .
+    command: ["python", "-m", "app.demo_jobs", "model"]
+    volumes:
+      - ./model/data:/opt/router/model/data:ro
+      - model_store:/var/lib/router-models
+      - demo_jobs:/var/lib/router-jobs
+    restart: unless-stopped
 
   dbt:
-    build: ./etl
-    environment:
-      DBT_INTERVAL_SECONDS: "${DBT_INTERVAL_SECONDS:-300}"
+    build:
+      context: .
+      dockerfile: etl/Dockerfile
+    volumes:
+      - demo_jobs:/var/lib/router-jobs
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "test", "-f", "/tmp/router-dbt-ready"]
+      test: ["CMD", "python", "-c", "import json, time; from datetime import datetime; from pathlib import Path; t=json.loads(Path('/var/lib/router-jobs/dbt-status.json').read_text())['observed_at']; assert time.time()-datetime.fromisoformat(t).timestamp()<8"]
       interval: 5s
       timeout: 3s
       retries: 20
       start_period: 10s
+    restart: unless-stopped
+
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    command: ["bash", "/opt/dispatch/start.sh"]
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: UTC
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/airflow.db
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      _AIRFLOW_DB_MIGRATE: "true"
+      AIRFLOW_DEMO_PASSWORD: "${AIRFLOW_DEMO_PASSWORD:-dispatch-demo}"
+    volumes:
+      - airflow_data:/opt/airflow
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./airflow/start.sh:/opt/dispatch/start.sh:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8096}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; h = json.load(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)); assert all(h[k]['status'] == 'healthy' for k in ('metadatabase','scheduler'))"]
+      interval: 10s
+      timeout: 6s
+      start_period: 75s
+      retries: 12
     restart: unless-stopped
 
   grafana:
@@ -123,4 +220,7 @@ volumes:
   postgres_data:
   kafka_data:
   app_logs:
+  model_store:
+  demo_jobs:
+  airflow_data:
   grafana_data:

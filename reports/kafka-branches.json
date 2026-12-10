@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "verification_environment": "Isolated Docker Compose 5.5.1 on the remote WSL2 machine (Docker Engine 29.8.1)",
+  "command": "python3 scripts/check_kafka_intake.py",
+  "replay": "Both Kafka consumer groups committed the original record a second time after an employee corrected the ticket.",
+  "accepted_with_postgres_offline": 16,
+  "concurrent_retries_same_id": 16,
+  "predictions_while_writer_offline": 16,
+  "joined_while_writer_offline": 0,
+  "queued_while_router_offline": 16,
+  "predictions_for_queued_cohort": 0,
+  "joined_after_consumers_resume": 32,
+  "consumer_groups": [
+    "bank-ticket-writer-v1",
+    "bank-ticket-router-v1"
+  ],
+  "kafka_unavailable_http_status": 503,
+  "classifier_first": {
+    "sample_ticket_id": "3148984b-8684-42b4-801b-f063c7e5a5af",
+    "raw_rows": 0,
+    "prediction_rows": 16,
+    "joined_rows": 0,
+    "sample_model_version": "banking77-tfidf-lr-v1"
+  },
+  "writer_first": {
+    "sample_ticket_id": "093cd84c-9a8c-43a9-a86d-bcd4b8700b45",
+    "raw_rows": 16,
+    "prediction_rows": 0,
+    "joined_rows_with_prediction": 0,
+    "sample_model_after_resume": "banking77-tfidf-lr-v1"
+  },
+  "replayed_ticket_retained_review": true,
+  "raw_records_unchanged": true,
+  "legacy_pending_recovered_after_two_migrations": true
+}

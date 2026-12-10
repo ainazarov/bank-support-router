@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slides · Dispatch</title>
+  <link rel="stylesheet" href="/ui/slides.css">
+  <script src="/ui/slides.js" defer></script>
+</head>
+<body>
+  <main class="viewer">
+    <div class="stage">
+      <img id="slide" src="/presentation/pages/slide-1.webp" width="1920" height="1080" lang="ru" alt="Dispatch. Маршрутизация обращений в поддержку банка.">
+    </div>
+    <nav aria-label="Presentation controls">
+      <a href="/#modules" class="back">← Modules</a>
+      <div class="paging" aria-label="Slide navigation">
+        <button id="previous" type="button" aria-label="Previous slide" title="Previous slide (←)" disabled>←</button>
+        <output id="position" aria-live="polite" aria-atomic="true">1 / 9</output>
+        <button id="next" type="button" aria-label="Next slide" title="Next slide (→)">→</button>
+      </div>
+      <div class="formats">
+        <a href="/presentation/slides.pdf" download>PDF</a>
+        <a href="/presentation/slides.pptx" download>PPTX</a>
+        <button id="fullscreen" type="button" title="Toggle fullscreen (F)">Fullscreen</button>
+      </div>
+    </nav>
+    <noscript>Download the PDF to view all nine slides.</noscript>
+  </main>
+</body>
+</html>

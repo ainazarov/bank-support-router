@@ -24,6 +24,7 @@ MESSAGES = (
     "How much do you charge for exchanging currencies?",
 )
 POLL_SECONDS = 0.1
+CONSUMER_GROUPS = ["bank-ticket-writer-v1", "bank-ticket-router-v1"]
 
 
 def check(condition, message):
@@ -35,16 +36,18 @@ class Client:
     def __init__(self, url):
         self.url = url.rstrip("/")
 
-    def request(self, path, data=None, expected=200):
+    def request(self, path, data=None, expected=200, headers=None):
         body = json.dumps(data).encode() if data is not None else None
-        request = Request(self.url + path, data=body, headers={"Content-Type": "application/json"})
+        request = Request(self.url + path, data=body,
+                          headers={"Content-Type": "application/json", **(headers or {})})
         try:
             response = urlopen(request, timeout=15)
         except HTTPError as error:
             response = error
         with response:
             payload = response.read().decode()
-            check(response.status == expected,
+            allowed = expected if isinstance(expected, tuple) else (expected,)
+            check(response.status in allowed,
                   f"{request.get_method()} {path}: "
                   f"expected HTTP {expected}, received {response.status}: {payload[:200]}")
             if "application/json" in response.headers.get("Content-Type", ""):
@@ -53,14 +56,24 @@ class Client:
 
     def route(self, text):
         start = time.perf_counter()
-        ticket_id = str(UUID(self.request("/api/tickets", {"text": text}, expected=202)["id"]))
+        receipt = self.request("/api/tickets", {"text": text}, expected=202)
+        check(receipt.get("accepted_at"), "Expected the durable submission time")
+        ticket_id = str(UUID(receipt["id"]))
         path = f"/api/tickets/{ticket_id}"
         while time.perf_counter() - start < 60:
-            ticket = self.request(path)
+            ticket = self.request(path, expected=(200, 404))
+            if "id" not in ticket:
+                # The broker can acknowledge the ticket before the writer inserts the row.
+                time.sleep(POLL_SECONDS)
+                continue
             if ticket["status"] == "processed":
                 elapsed_ms = (time.perf_counter() - start) * 1000
                 check(ticket["id"] == ticket_id and ticket["text"] == text,
                       f"Returned ticket differs from submission {ticket_id}")
+                check(ticket["stored_at"] and ticket["consumed_at"] and ticket["broker_timestamp"],
+                      "Missing storage, broker or router evidence")
+                check(datetime.fromisoformat(ticket["consumed_at"]) <= datetime.fromisoformat(ticket["processed_at"]),
+                      "Prediction precedes the classifier reading its Kafka record")
                 return ticket, elapsed_ms
             check(ticket["status"] == "queued", f"{ticket_id} entered state {ticket['status']}")
             time.sleep(POLL_SECONDS)
@@ -82,7 +95,21 @@ def validate_prediction(ticket, routing):
 
 
 def check_api(client):
-    check(client.request("/health")["status"] == "ok", "Database health check failed")
+    check(client.request("/health")["status"] == "ok", "Ticket storage health check failed")
+    evidence = client.request("/api/showcase/evidence")
+    check(evidence["model"]["intents"] == 77 and evidence["benchmark"]["passed"]
+          and evidence["update"]["passed"], "Module evidence is incomplete")
+    mart = client.request("/api/showcase/mart")
+    check(not mart["rows"] or mart["refreshed_at"], "Mart has rows but no refresh time")
+    for row in mart["rows"]:
+        check(0 <= row["agreed_count"] <= row["reviewed_count"] <= row["ticket_count"],
+              "Inconsistent hourly review counts")
+    for module in range(1, 8):
+        source = client.request(f"/api/showcase/source/{module}")
+        check(source["code"] and source["path"], f"Missing implementation for module {module}")
+    operations = client.request("/api/showcase/operations")
+    check(isinstance(operations["versions"], list) and isinstance(operations["events"], list),
+          "Missing operational data for the module pages")
     schema = client.request("/openapi.json")
     check("swagger-ui" in client.request("/docs").lower(), "Swagger UI missing")
     for path, method in (("/api/tickets", "post"), ("/api/tickets/{ticket_id}", "get"),
@@ -97,6 +124,12 @@ def check_api(client):
     client.request("/api/tickets", {"text": "x" * 3001}, expected=422)
     client.request("/api/analytics?queue=unknown", expected=422)
     client.request(f"/api/tickets/{uuid4()}", expected=404)
+    key = {"Idempotency-Key": str(uuid4())}
+    submission = {"text": MESSAGES[0]}
+    first = client.request("/api/tickets", submission, expected=202, headers=key)
+    repeat = client.request("/api/tickets", submission, expected=202, headers=key)
+    check(first["id"] == repeat["id"], "Retrying a submission created a different ticket ID")
+    client.request("/api/tickets", {"text": MESSAGES[1]}, expected=409, headers=key)
     before = client.request("/api/analytics")
     observed = []
     # First confirm a ticket. Then simulate an agent clarifying that the decline was at an ATM.
@@ -138,25 +171,25 @@ def benchmark(client, count, concurrency, routing):
     def submit_one(index):
         ticket, elapsed_ms = client.route(MESSAGES[index % len(MESSAGES)])
         validate_prediction(ticket, routing)
-        created = datetime.fromisoformat(ticket["created_at"])
+        submitted = datetime.fromisoformat(ticket["created_at"])
         processed = datetime.fromisoformat(ticket["processed_at"])
-        db_ms = (processed - created).total_seconds() * 1000
-        check(db_ms >= 0, "processed_at predates created_at")
-        return ticket["id"], elapsed_ms, db_ms
+        prediction_ms = (processed - submitted).total_seconds() * 1000
+        check(prediction_ms >= 0, "Prediction predates the original submission")
+        return ticket["id"], elapsed_ms, prediction_ms
 
     started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         samples = list(pool.map(submit_one, range(count)))
     duration = time.perf_counter() - started
-    ids, observed_ms, db_ms = zip(*samples)
+    ids, observed_ms, prediction_ms = zip(*samples)
     check(len(set(ids)) == count, "Submission IDs must be unique")
     return {
         "tickets": count, "concurrency": concurrency, "poll_interval_ms": POLL_SECONDS * 1000,
         "elapsed_seconds": round(duration, 3), "tickets_per_second": round(count / duration, 2),
         "client_submit_to_observed_p50_ms": percentile(observed_ms, .5),
         "client_submit_to_observed_p95_ms": percentile(observed_ms, .95),
-        "db_created_to_processed_p50_ms": percentile(db_ms, .5),
-        "db_created_to_processed_p95_ms": percentile(db_ms, .95),
+        "submitted_to_prediction_p50_ms": percentile(prediction_ms, .5),
+        "submitted_to_prediction_p95_ms": percentile(prediction_ms, .95),
     }
 
 
@@ -169,7 +202,8 @@ def main():
     args = parser.parse_args()
     if min(args.count, args.concurrency) < 1:
         parser.error("--count and --concurrency must be positive")
-    report = {"url": args.url, "started_utc": datetime.now(timezone.utc).isoformat(), "passed": False}
+    report = {"url": args.url, "ingress": "kafka-first", "consumer_groups": CONSUMER_GROUPS,
+              "started_utc": datetime.now(timezone.utc).isoformat(), "passed": False}
     client = Client(args.url)
     try:
         routing, report["reviews"] = check_api(client)

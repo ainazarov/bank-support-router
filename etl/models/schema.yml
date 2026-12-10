@@ -3,7 +3,19 @@ sources:
   - name: app
     schema: public
     tables:
-      - name: tickets
+      - name: ticket_routes
+        description: Live left join of the submitted ticket, model prediction and employee review.
 models:
+  - name: ticket_routing_facts
+    description: One row per stored ticket at refresh time, with its routing duration and review outcome.
+    columns:
+      - name: ticket_id
+        data_tests: [not_null, unique]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['queued', 'processed', 'failed']
   - name: hourly_queue_performance
     description: Processed tickets by arrival hour and predicted queue, including subsequent reviews.

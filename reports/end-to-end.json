@@ -1,15 +1,21 @@
 {
-  "url": "http://127.0.0.1:8095",
-  "started_utc": "2026-12-02T19:28:10.377910+00:00",
+  "verification_environment": "Isolated Docker Compose 5.5.1 on the remote WSL2 machine (Docker Engine 29.8.1)",
+  "url": "http://127.0.0.1:32837",
+  "ingress": "kafka-first",
+  "consumer_groups": [
+    "bank-ticket-writer-v1",
+    "bank-ticket-router-v1"
+  ],
+  "started_utc": "2026-12-10T16:14:22.402758+00:00",
   "passed": true,
   "reviews": [
     {
-      "id": "dc066393-f1b0-4e26-97d6-51915098be79",
+      "id": "d5371e6c-92c7-495e-8336-914441ad71d9",
       "predicted_queue": "Security",
       "assigned_queue": "Security"
     },
     {
-      "id": "7afb4163-4331-4998-88a1-8f9c7ec10e92",
+      "id": "f06fc3e1-30f4-4ac6-a949-88bbb6bb438c",
       "predicted_queue": "Payments & refunds",
       "assigned_queue": "Cash & ATMs"
     }
@@ -18,11 +24,11 @@
     "tickets": 80,
     "concurrency": 8,
     "poll_interval_ms": 100.0,
-    "elapsed_seconds": 2.698,
-    "tickets_per_second": 29.65,
-    "client_submit_to_observed_p50_ms": 245.54,
-    "client_submit_to_observed_p95_ms": 359.13,
-    "db_created_to_processed_p50_ms": 196.44,
-    "db_created_to_processed_p95_ms": 241.31
+    "elapsed_seconds": 1.324,
+    "tickets_per_second": 60.44,
+    "client_submit_to_observed_p50_ms": 133.71,
+    "client_submit_to_observed_p95_ms": 142.77,
+    "submitted_to_prediction_p50_ms": 38.31,
+    "submitted_to_prediction_p95_ms": 90.35
   }
 }

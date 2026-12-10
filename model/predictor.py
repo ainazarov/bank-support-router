@@ -12,6 +12,7 @@ class IntentRouter:
         bundle = joblib.load(artifact_path or ARTIFACTS / "router.joblib")
         self.pipeline = bundle["pipeline"]
         self.model_version = bundle["model_version"]
+        self.training = bundle.get("training")
 
     def predict(self, text):
         if not isinstance(text, str) or not text.strip():

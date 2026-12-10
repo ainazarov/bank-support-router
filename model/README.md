@@ -22,7 +22,7 @@ The command verifies both original CSV checksums, fits vocabulary, IDF weights a
 
 The baseline always predicts the most frequent intent in the training set. Seven test texts also occur in training when case and whitespace are normalized. On the remaining 3,073 test messages, accuracy is 91.41% and macro-F1 is 0.9144. These figures describe the released benchmark. [Machine-readable results](artifacts/metrics.json)
 
-One short test example illustrates ambiguity. The text “How do I locate my card?” is labeled `card_arrival`. The model proposes `get_physical_card` with a score of 0.132. An agent can correct the suggested route. [Labeled examples](artifacts/demo.json)
+One short test example illustrates ambiguity. The text “How do I locate my card?” is labeled `card_arrival`. The model proposes `get_physical_card` with a score of 0.132. A bank support employee can correct the suggested route. [Labeled examples](artifacts/demo.json)
 
 ## Data and attribution
 

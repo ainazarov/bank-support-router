@@ -12,19 +12,21 @@ h2{font-size:14pt;margin:0 0 2mm}p{margin:0} .lead{max-width:230mm;font-size:15p
 .example{display:flex;align-items:center;gap:5mm;background:#ecf5f1;padding:4mm 5mm;margin:6mm 0;color:#164c42}.example i{font-size:11pt;color:#41645c}.example strong{font-size:14pt}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;margin:0 0 6mm}.value{display:block;font-size:30pt;color:#155e52;letter-spacing:-1.5px}.metric{border-top:2px solid #78a99d;padding-top:1.5mm;font-size:11pt}.metric small{font-size:9pt;color:#50656a}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:13mm}.grid p{font-size:11.5pt}
+.flow{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #bccbc8;border-bottom:1px solid #bccbc8;padding:2mm 0;margin:0 0 4mm;color:#164c42;font-size:10pt}.flow b{font-size:11pt}.branches{display:grid;gap:1mm;border-left:2px solid #78a99d;padding-left:4mm}
 footer{margin-top:auto;padding-top:3mm;border-top:1px solid #bccbc8;display:flex;justify-content:space-between;align-items:center;font-size:10pt;color:#465e65}a{color:#155e52}
 </style>
 <main>
-<header><span>DISPATCH</span><span>Финальный проект MLOps · декабрь 2026</span></header>
+<header><span>DISPATCH</span><span>Банковская поддержка · декабрь 2026</span></header>
 <h1>Кому передать обращение клиента?</h1>
 <p class="lead">Модель определяет причину сообщения и предлагает одну из восьми очередей банковской поддержки. Оператор может принять назначение или исправить его.</p>
 <div class="example"><i>Сообщение</i><strong>“My card is missing”</strong><span>→</span><span>lost_or_stolen_card</span><span>→</span><strong>Security</strong></div>
 <div class="metrics">
 <div class="metric"><strong class="value">91,43%</strong>верных первых предложений<br><small>3 080 сообщений на тесте Banking77</small></div>
 <div class="metric"><strong class="value">97,53%</strong>верных интентов среди трёх<br><small>77 классов, macro-F1 первого ответа 0,915</small></div>
-<div class="metric"><strong class="value">29,65</strong>обращения в секунду<br><small>80 обращений, 8 клиентов, p95 ответа 359 мс</small></div>
+<div class="metric"><strong class="value">8</strong>рабочих очередей<br><small>От карт и переводов до безопасности</small></div>
 </div>
-<section class="grid"><div><h2>Как принимается решение</h2><p>На 10 003 английских сообщениях обучена логистическая регрессия с признаками TF-IDF по словам и фрагментам слов. CPU-воркер получает ID из Kafka и сохраняет предсказание, скор и версию модели в PostgreSQL.</p></div>
-<div><h2>Что видит руководитель поддержки</h2><p>Сколько обращений получает каждая очередь и как часто операторы подтверждают интент. Исходная подсказка и исправление сохраняются отдельно. Grafana показывает результаты, dbt обновляет почасовую витрину каждые пять минут.</p></div></section>
-<footer><span>Docker Compose · FastAPI · scikit-learn · Kafka · PostgreSQL · dbt · Grafana</span><a href="https://github.com/ainazarov/bank-support-router">Код и воспроизведение ↗</a></footer>
+<div class="flow"><b>FastAPI · UUID</b><span>→</span><b>Kafka · ticket-requests</b><span>→</span><div class="branches"><b>Ticket writer → tickets</b><b>ML router → ticket_predictions</b></div><span>→</span><b>LEFT JOIN по UUID</b></div>
+<section class="grid"><div><h2>Как обращение попадает в очередь</h2><p>FastAPI передаёт в Kafka номер и текст обращения. Как только Kafka подтверждает запись, клиент получает номер. Две группы читают одно событие независимо. Ticket writer записывает текст в tickets. ML-маршрутизатор передаёт текст модели и записывает ответ в ticket_predictions с тем же номером. История объединяет обращение, прогноз и проверку по ID.</p></div>
+<div><h2>Как проверить качество маршрута</h2><p>Сотрудник подтверждает или исправляет назначение. Grafana показывает объём очередей и долю совпадений среди проверенных обращений. Каждые пять минут Airflow запускает dbt. Первая таблица содержит строку на обращение, вторая группирует их по часу и очереди. Из неё Grafana читает почасовые показатели.</p></div></section>
+<footer><span>Локальное демо · <a href="http://localhost:8095/scenarios">Сценарии</a> · <a href="http://localhost:8095/services/airflow">Airflow</a> · <a href="http://localhost:8095/services/grafana">Grafana</a></span><a href="https://github.com/ainazarov/bank-support-router">Код и воспроизведение ↗</a></footer>
 </main></html>

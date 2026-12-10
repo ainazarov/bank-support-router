@@ -1,0 +1,125 @@
+.scenario-layout {
+  display: grid;
+  grid-template-columns: minmax(240px,.82fr) minmax(330px,1.4fr);
+  gap: clamp(14px,2vw,28px);
+  align-items: start;
+}
+.scenario-picks { display: grid; min-width: 0; gap: 12px; }
+.scenario-card {
+  min-width: 0; border: 1px solid var(--border); border-radius: 12px;
+  background: white; padding: 16px 18px;
+}
+.scenario-card.is-selected { border-color: #80ae98; box-shadow: inset 3px 0 #438069; }
+.scenario-card h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.scenario-card h2 svg { width: 17px; height: 17px; color: #477461; }
+.scenario-card blockquote { margin: 8px 0 12px; color: #344c42; font-size: 14px; line-height: 1.5; }
+.batch-scenario-card h2 { margin-bottom: 10px; }
+.batch-trace .batch-notice { margin: 12px 20px; font-size: 13px; color: #355a4b; }
+.batch-trace .batch-notice.error { color: #9c3827; }
+.batch-stages { display: grid; gap: 12px; }
+.batch-stage { padding-left: 14px; position: relative; border-left: 2px solid #a7c7b7; }
+.batch-stage::before { content: ""; position: absolute; width: 7px; height: 7px; border-radius: 100%; background: #32735b; top: 7px; left: -4.5px; }
+.batch-stage-heading { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 14px; }
+.batch-count { color: #285d48; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.batch-stage progress { display: block; width: 100%; height: 7px; border: 0; border-radius: 3px; margin: 4px 0; overflow: hidden; appearance: none; background: #e4ede8; color: #28866c; }
+.batch-stage progress::-webkit-progress-bar { background: #e4ede8; }
+.batch-stage progress::-webkit-progress-value { background: #28866c; }
+.batch-stage progress::-moz-progress-bar { background: #28866c; }
+.batch-stage small { color: var(--muted); line-height: 1.3; font-size: 12px; display: block; }
+.batch-queues { display: flex; gap: 5px 12px; flex-wrap: wrap; margin: 16px 20px 8px; color: #315343; font-size: 12px; }
+.batch-queues strong { flex-basis: 100%; color: var(--ink); }
+.batch-samples { margin: 14px 20px 0; border-top: 1px solid var(--border); padding-top: 10px; }
+.batch-samples summary { cursor: pointer; font-size: 14px; font-weight: 650; }
+.batch-scroll { overflow: auto; max-height: 235px; margin-top: 7px; scrollbar-gutter: stable; }
+.batch-scroll table { width: 100%; table-layout: fixed; border-collapse: collapse; min-width: 0; font-size: 12px; }
+.batch-scroll th,.batch-scroll td { white-space: normal; overflow-wrap: anywhere; padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; }
+.batch-scroll th { position: sticky; top: 0; background: #f0f5f2; font-size: 11px; }
+.batch-scroll th:first-child { width: 68%; }
+.batch-scroll td[data-status="processed"] { color: #1b6348; font-weight: 650; }
+.batch-scroll td[data-status="failed"] { color: #9c3827; }
+.scenario-card .control-command,.scenario-tools .control-command,.scenario-review .control-command { font-size: 10px; }
+.scenario-card button,.scenario-tools button,.scenario-review button { padding: 7px 12px; font-size: 13px; min-height: 34px; }
+.scenario-card button:disabled,.scenario-trace button:disabled { opacity: .58; cursor: default; }
+.scenario-trace { min-width: 0; overflow: hidden; padding: 0 0 18px; }
+.scenario-trace-head { padding: 17px 20px; color: #eaf7ed; background: #1c3c39; }
+.scenario-trace-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.scenario-trace-top h2 { font-size: 20px; }
+.scenario-mode { font-size: 11px; color: #d3e1d5; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.scenario-mode::before { content: ""; width: 7px; height: 7px; border-radius: 100%; background: #abbcb1; }
+.scenario-mode[data-mode="live"]::before { background: #91dfaa; }
+.scenario-mode[data-mode="replay"]::before { background: #ffc477; }
+.scenario-mode[data-mode="paused"]::before { background: #ffac91; }
+.scenario-id { margin-top: 5px; color: #c6d9ce; font-size: 12px; overflow-wrap: anywhere; }
+.scenario-backlog {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px;
+  padding: 10px 20px; color: #344e40; background: #f1f6f1; border-bottom: 1px solid #e0e8e1;
+  font-size: 12px;
+}
+.scenario-backlog strong { font-weight: 650; }
+.scenario-group-lag { padding: 2px 6px; border-radius: 4px; background: #e0ebe3; white-space: nowrap; }
+.scenario-backlog small { flex: 1 0 100%; color: #54695b; font-size: 10px; overflow-wrap: anywhere; }
+.scenario-path { list-style: none; margin: 15px 20px 3px; padding: 0; }
+.scenario-stage {
+  --stage-line: #d4dcd6;
+  display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 12px;
+  position: relative; min-width: 0; padding: 2px 0 13px;
+}
+.scenario-stage:not(:last-child)::before {
+  content: ""; position: absolute; top: 34px; bottom: -1px;
+  left: 16px; border-left: 2px solid var(--stage-line);
+}
+.scenario-stage-icon {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border: 1px solid #d3dcd4; border-radius: 10px; color: #738479; background: #f5f7f4;
+}
+.scenario-stage-icon svg { width: 16px; height: 16px; }
+.scenario-stage[data-state="done"] { --stage-line: #a0c9ad; }
+.scenario-stage[data-state="done"] .scenario-stage-icon { color: #205b43; background: #dcefe0; border-color: #a3c8b0; }
+.scenario-stage[data-state="failed"] .scenario-stage-icon { color: #a13e29; background: #ffede7; border-color: #e4b0a4; }
+.scenario-stage.is-current .scenario-stage-icon { box-shadow: 0 0 0 3px #ecd89a; }
+.scenario-stage.is-waiting .scenario-stage-icon { border-color: #80ad98; color: #285944; }
+.scenario-stage.is-waiting .scenario-state { color: #285944; }
+.scenario-stage.is-waiting .scenario-state::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px;
+  border-radius: 50%; background: #348061; vertical-align: 1px;
+  animation: scenario-pulse 1.65s ease-out infinite;
+}
+@keyframes scenario-pulse {
+  from { box-shadow: 0 0 0 0 rgb(52 128 97 / 38%); }
+  to { box-shadow: 0 0 0 5px rgb(52 128 97 / 0%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenario-stage.is-waiting .scenario-state::before { animation: none; }
+}
+.scenario-stage-copy { min-width: 0; }
+.scenario-stage-title { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; }
+.scenario-stage-title h3 { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
+.scenario-state { color: #647469; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.scenario-stage[data-state="done"] .scenario-state { color: #1f6746; }
+.scenario-stage[data-state="failed"] .scenario-state { color: #9c3827; }
+.scenario-stage-copy p { font-size: 13px; line-height: 1.4; color: #455e4f; }
+.scenario-stage-copy small,.scenario-stage-copy time { display: block; color: #5c7062; font-size: 11px; overflow-wrap: anywhere; }
+.scenario-stage-copy time { font-variant-numeric: tabular-nums; margin-top: 2px; }
+.scenario-stage[data-state="later"] { opacity: .7; }
+.scenario-group { display: block; color: #375946; font-size: 10px; overflow-wrap: anywhere; margin: 2px 0 5px; }
+.scenario-tools,.scenario-review {
+  display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px 16px;
+  border-top: 1px solid var(--border); padding-top: 12px; margin: 8px 20px 0;
+}
+.scenario-tools .control-action,.scenario-review .control-action { flex: 1 1 165px; }
+.scenario-trace > .error,.scenario-trace > .text-link,.scenario-note { margin: 8px 20px; }
+.scenario-note { font-size: 12px; color: var(--muted); }
+@media (max-width: 810px) {
+  .scenario-layout { grid-template-columns: minmax(0,.86fr) minmax(0,1.14fr); gap: 10px; }
+  .scenario-card { padding: 13px; }
+}
+@media (max-width: 650px) {
+  .scenario-layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .scenario-card { padding: 13px 16px; }
+  .scenario-path { margin: 14px 15px 4px; }
+  .scenario-trace-head { padding: 15px; }
+  .scenario-tools,.scenario-review { margin-inline: 15px; }
+}
+
+.batch-stages { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.batch-stage:is([data-batch-stage="published"],[data-batch-stage="joined"]) { grid-column:1 / -1; }
